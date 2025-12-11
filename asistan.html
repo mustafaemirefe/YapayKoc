@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="tr" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Flow - AI Destekli Çalışma Alanı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9', // Sky Blue
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        },
+                        dark: {
+                            bg: '#0f172a', // Slate 900
+                            card: '#1e293b', // Slate 800
+                            border: '#334155', // Slate 700
+                            text: '#f1f5f9' // Slate 100
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        
+        /* Chat Animations */
+        .chat-bubble { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Zen Mode Transitions */
+        .zen-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-dark-bg dark:text-dark-text h-screen flex overflow-hidden transition-colors duration-300">
+
+    <audio id="audio-player" loop>
+        <source src="https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112762.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="notification-sound">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <aside id="sidebar" class="w-80 bg-white dark:bg-dark-card border-r border-gray-200 dark:border-dark-border flex flex-col shadow-lg z-30 transition-all duration-300 transform md:translate-x-0 -translate-x-full absolute md:relative h-full">
+        <div class="p-5 border-b border-gray-100 dark:border-dark-border flex items-center gap-3 bg-brand-50 dark:bg-slate-900/50">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                <i class="fa-solid fa-brain"></i>
+            </div>
+            <div>
+                <h2 class="font-bold text-gray-800 dark:text-white">StudyMate AI</h2>
+                <p class="text-[10px] uppercase tracking-wider text-brand-600 dark:text-brand-400 font-bold">Asistan</p>
+            </div>
+            <button class="md:hidden ml-auto text-gray-500" onclick="toggleSidebar()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 bg-white dark:bg-dark-card custom-scrollbar">
+            <div class="flex gap-3 chat-bubble">
+                <div class="w-8 h-8 rounded-full bg-brand-100 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center text-brand-600 dark:text-brand-400 text-xs">AI</div>
+                <div class="bg-gray-100 dark:bg-slate-700 p-3 rounded-2xl rounded-tl-none text-sm text-gray-700 dark:text-gray-200 max-w-[85%]">
+                    Selam! 👋 Kaldığımız yerden devam etmeye hazır mısın? Bugün ne çalışıyoruz?
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-gray-100 dark:border-dark-border bg-white dark:bg-dark-card">
+            <form id="chat-form" class="relative">
+                <input type="text" id="chat-input" placeholder="Matematik planı oluştur..." 
+                    class="w-full bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors dark:text-white">
+                <button type="submit" class="absolute right-2 top-2 w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center hover:bg-brand-700 transition">
+                    <i class="fa-solid fa-arrow-up text-xs"></i>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full relative">
+        
+        <header class="h-20 border-b border-gray-100 dark:border-dark-border bg-white/80 dark:bg-dark-card/80 backdrop-blur-md px-8 flex justify-between items-center z-20">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-500 dark:text-gray-300">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800 dark:text-white hidden sm:block">Kontrol Paneli</h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400" id="quote-display">"Odaklanmak başarının anahtarıdır."</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button onclick="toggleZenMode()" class="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-300 transition flex items-center justify-center tooltip" title="Zen Modu">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
+
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700 text-amber-500 dark:text-indigo-400 transition flex items-center justify-center transform active:scale-90">
+                    <i class="fa-solid fa-sun dark:hidden"></i>
+                    <i class="fa-solid fa-moon hidden dark:inline"></i>
+                </button>
+
+                <div class="h-8 w-px bg-gray-200 dark:bg-slate-700 mx-2"></div>
+
+                <div class="text-right hidden md:block">
+                    <p class="text-sm font-bold dark:text-gray-200" id="clock-time">00:00</p>
+                    <p class="text-[10px] text-gray-400 dark:text-gray-500" id="clock-date">...</p>
+                </div>
+            </div>
+        </header>
+
+        <div id="dashboard-content" class="flex-1 overflow-y-auto p-4 md:p-8 transition-all duration-500">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 max-w-7xl mx-auto">
+
+                <div class="bg-white dark:bg-dark-card rounded-2xl shadow-sm border border-gray-100 dark:border-dark-border p-6 flex flex-col items-center justify-center relative overflow-hidden group">
+                    <div class="absolute top-0 w-full h-1 bg-gradient-to-r from-brand-400 to-purple-500"></div>
+                    
+                    <div class="flex justify-between w-full mb-4">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Zamanlayıcı</span>
+                        <span id="session-count" class="text-xs bg-brand-100 dark:bg-slate-700 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full">#1</span>
+                    </div>
+                    
+                    <div class="relative mb-6">
+                        <div class="text-7xl font-bold text-gray-800 dark:text-white font-mono tracking-tighter transition-all" id="timer-display">25:00</div>
+                    </div>
+                    
+                    <div class="flex gap-4 mb-4">
+                        <button id="start-btn" class="w-14 h-14 rounded-2xl bg-brand-500 text-white flex items-center justify-center hover:bg-brand-600 hover:shadow-lg hover:shadow-brand-500/40 transition transform active:scale-95">
+                            <i class="fa-solid fa-play ml-1 text-xl"></i>
+                        </button>
+                        <button id="reset-btn" class="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-slate-600 transition">
+                            <i class="fa-solid fa-rotate-right text-xl"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex gap-2 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-slate-900 p-1 rounded-lg">
+                        <button onclick="setTimer(25)" class="px-3 py-1 hover:bg-white dark:hover:bg-slate-700 rounded-md shadow-sm transition">25dk</button>
+                        <button onclick="setTimer(5)" class="px-3 py-1 hover:bg-white dark:hover:bg-slate-700 rounded-md shadow-sm transition">5dk</button>
+                        <button onclick="setTimer(15)" class="px-3 py-1 hover:bg-white dark:hover:bg-slate-700 rounded-md shadow-sm transition">15dk</button>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-br from-violet-600 to-indigo-700 dark:from-slate-800 dark:to-slate-900 rounded-2xl shadow-lg p-6 text-white flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute top-[-20px] right-[-20px] w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
+                    
+                    <div class="flex justify-between items-start z-10">
+                        <div>
+                            <h3 class="font-bold text-lg">Lo-fi Radio</h3>
+                            <p class="text-indigo-200 text-xs">Chill & Focus Beats</p>
+                        </div>
+                        <div id="music-equalizer" class="flex gap-1 h-4 items-end opacity-0 transition-opacity">
+                            <div class="w-1 bg-white/80 animate-[bounce_1s_infinite]"></div>
+                            <div class="w-1 bg-white/80 animate-[bounce_1.2s_infinite]"></div>
+                            <div class="w-1 bg-white/80 animate-[bounce_0.8s_infinite]"></div>
+                            <div class="w-1 bg-white/80 animate-[bounce_1.1s_infinite]"></div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 z-10">
+                        <div class="w-full bg-black/20 rounded-full h-1 mb-4 overflow-hidden">
+                            <div class="bg-white/50 h-full w-full animate-pulse-slow"></div>
+                        </div>
+                        <div class="flex justify-center items-center gap-6">
+                            <button class="text-white/60 hover:text-white transition"><i class="fa-solid fa-backward-step"></i></button>
+                            <button id="play-music-btn" class="w-12 h-12 rounded-full bg-white text-indigo-600 flex items-center justify-center hover:scale-105 transition shadow-lg">
+                                <i class="fa-solid fa-play ml-1"></i>
+                            </button>
+                            <button class="text-white/60 hover:text-white transition"><i class="fa-solid fa-forward-step"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-dark-card rounded-2xl shadow-sm border border-gray-100 dark:border-dark-border p-6 flex flex-col hover:border-green-200 dark:hover:border-green-900 transition duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-gray-500 dark:text-gray-400 text-sm font-bold uppercase">Soru Hedefi</h3>
+                        <i class="fa-solid fa-bullseye text-green-500 dark:text-green-400 bg-green-50 dark:bg-green-900/30 p-2 rounded-lg"></i>
+                    </div>
+                    
+                    <div class="flex-1 flex flex-col justify-center items-center mb-4">
+                        <div class="text-5xl font-bold text-gray-800 dark:text-white mb-1" id="question-count">0</div>
+                        <div class="text-xs text-gray-400">Bugün çözülen</div>
+                    </div>
+
+                    <div class="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-3 mb-6 relative overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-green-400 to-emerald-500 h-3 rounded-full transition-all duration-700 relative" style="width: 0%">
+                             <div class="absolute top-0 left-0 w-full h-full bg-white/20 animate-pulse"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="updateQuestions(10)" class="py-2.5 rounded-xl bg-gray-800 dark:bg-slate-600 text-white hover:bg-gray-900 hover:-translate-y-0.5 transition shadow-lg shadow-gray-300 dark:shadow-none font-medium">
+                            +10
+                        </button>
+                        <button onclick="updateQuestions(1)" class="py-2.5 rounded-xl border border-gray-200 dark:border-slate-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition font-medium">
+                            +1
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-dark-card rounded-2xl shadow-sm border border-gray-100 dark:border-dark-border flex flex-col md:col-span-2 lg:col-span-3 xl:col-span-1 h-[350px]">
+                    <div class="p-4 border-b border-gray-100 dark:border-dark-border flex justify-between items-center bg-yellow-50/50 dark:bg-yellow-900/10 rounded-t-2xl">
+                        <h3 class="font-bold text-gray-700 dark:text-yellow-500 flex items-center gap-2">
+                            <i class="fa-regular fa-note-sticky"></i> Görevler
+                        </h3>
+                        <button onclick="clearCompleted()" class="text-xs text-gray-400 hover:text-red-500 transition px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20">Temizle</button>
+                    </div>
+                    
+                    <div class="p-2 flex-1 overflow-y-auto custom-scrollbar" id="todo-list">
+                        <div id="empty-state" class="h-full flex flex-col items-center justify-center text-gray-300 dark:text-slate-600">
+                            <i class="fa-solid fa-clipboard-check text-4xl mb-2 opacity-50"></i>
+                            <p class="text-sm">Liste boş. Plan yapalım mı?</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3 border-t border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-slate-900/50 rounded-b-2xl">
+                        <div class="flex gap-2">
+                            <input type="text" id="manual-todo-input" placeholder="Yeni görev ekle..." 
+                                class="flex-1 bg-transparent text-sm focus:outline-none placeholder-gray-400 dark:text-gray-200 dark:placeholder-gray-600">
+                            <button onclick="addFromInput()" class="text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-slate-800 p-2 rounded-lg transition">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="zen-overlay" class="hidden absolute top-0 left-0 w-full h-full bg-white dark:bg-dark-bg z-50 flex flex-col items-center justify-center pointer-events-none opacity-0 transition-opacity duration-500">
+             <div class="text-center">
+                <div class="text-9xl font-bold text-gray-800 dark:text-white font-mono mb-8" id="zen-timer">25:00</div>
+                <p class="text-xl text-gray-500 dark:text-gray-400 animate-pulse" id="zen-status">Odaklan...</p>
+                <button onclick="toggleZenMode()" class="mt-12 px-6 py-2 border border-gray-300 dark:border-slate-600 rounded-full text-gray-400 hover:text-gray-800 dark:hover:text-white transition pointer-events-auto">
+                    Çıkış
+                </button>
+             </div>
+        </div>
+    </main>
+
+    <script>
+        // --- 1. LOCAL STORAGE YÖNETİMİ ---
+        const STORAGE_KEY = 'studyApp_v2_data';
+        
+        let appData = {
+            questions: 0,
+            todos: [],
+            theme: 'light',
+            sessionCount: 1
+        };
+
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                appData = JSON.parse(saved);
+                
+                // Tema Yükle
+                if (appData.theme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+
+                // Soruları Yükle
+                updateQuestions(0); // Sadece UI güncelle
+
+                // Todoları Yükle
+                appData.todos.forEach(todo => renderTodo(todo.text, todo.completed));
+            } else {
+                // İlk açılış varsayılanı
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    toggleTheme(); // Sistem karanlıksa karanlık başlat
+                }
+            }
+        }
+
+        function saveData() {
+            // Todoları topla
+            const todoItems = [];
+            document.querySelectorAll('#todo-list > div').forEach(div => {
+                if(div.id === 'empty-state') return;
+                const text = div.querySelector('label').textContent;
+                const completed = div.querySelector('input').checked;
+                todoItems.push({ text, completed });
+            });
+            
+            appData.todos = todoItems;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        }
+
+        // --- 2. UI & FONKSİYONLAR ---
+        
+        // Saat
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('clock-time').textContent = now.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
+            document.getElementById('clock-date').textContent = now.toLocaleDateString('tr-TR', {day:'numeric', month:'short', weekday:'short'});
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // Dark Mode
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.classList.toggle('dark');
+            appData.theme = html.classList.contains('dark') ? 'dark' : 'light';
+            saveData();
+        }
+
+        // Sidebar Mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+        }
+
+        // --- 3. POMODORO ---
+        let timerInterval;
+        let timeLeft = 25 * 60;
+        let isRunning = false;
+        
+        const timerDisplay = document.getElementById('timer-display');
+        const zenTimer = document.getElementById('zen-timer');
+        const zenStatus = document.getElementById('zen-status');
+        const startBtn = document.getElementById('start-btn');
+        const notificationSound = document.getElementById('notification-sound');
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            const timeStr = formatTime(timeLeft);
+            timerDisplay.textContent = timeStr;
+            zenTimer.textContent = timeStr;
+            document.title = `${timeStr} - Focus Flow`;
+        }
+
+        function setTimer(minutes) {
+            if(isRunning) return;
+            timeLeft = minutes * 60;
+            updateTimerUI();
+        }
+
+        startBtn.addEventListener('click', () => {
+            if (isRunning) {
+                // Durdur
+                clearInterval(timerInterval);
+                isRunning = false;
+                startBtn.innerHTML = '<i class="fa-solid fa-play ml-1 text-xl"></i>';
+                startBtn.classList.remove('bg-orange-500');
+                startBtn.classList.add('bg-brand-500');
+                zenStatus.textContent = "Duraklatıldı";
+            } else {
+                // Başlat
+                isRunning = true;
+                startBtn.innerHTML = '<i class="fa-solid fa-pause text-xl"></i>';
+                startBtn.classList.remove('bg-brand-500');
+                startBtn.classList.add('bg-orange-500');
+                zenStatus.textContent = "Odaklan...";
+                
+                timerInterval = setInterval(() => {
+                    if (timeLeft > 0) {
+                        timeLeft--;
+                        updateTimerUI();
+                    } else {
+                        clearInterval(timerInterval);
+                        isRunning = false;
+                        notificationSound.play();
+                        alert("Süre doldu! Kısa bir mola ver.");
+                        startBtn.innerHTML = '<i class="fa-solid fa-play ml-1 text-xl"></i>';
+                        appData.sessionCount++;
+                        document.getElementById('session-count').textContent = '#' + appData.sessionCount;
+                        saveData();
+                    }
+                }, 1000);
+            }
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            isRunning = false;
+            timeLeft = 25 * 60;
+            updateTimerUI();
+            startBtn.innerHTML = '<i class="fa-solid fa-play ml-1 text-xl"></i>';
+            startBtn.classList.remove('bg-orange-500');
+            startBtn.classList.add('bg-brand-500');
+        });
+
+        // --- 4. MÜZİK ÇALAR ---
+        const audio = document.getElementById('audio-player');
+        const playMusicBtn = document.getElementById('play-music-btn');
+        const equalizer = document.getElementById('music-equalizer');
+        let isPlaying = false;
+
+        playMusicBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                audio.pause();
+                isPlaying = false;
+                playMusicBtn.innerHTML = '<i class="fa-solid fa-play ml-1"></i>';
+                equalizer.classList.remove('opacity-100');
+                equalizer.classList.add('opacity-0');
+            } else {
+                audio.volume = 0.5;
+                audio.play().catch(e => alert("Müzik çalma hatası. Tarayıcı izinlerini kontrol edin."));
+                isPlaying = true;
+                playMusicBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+                equalizer.classList.remove('opacity-0');
+                equalizer.classList.add('opacity-100');
+            }
+        });
+
+        // --- 5. SORU TAKİP & KONFETİ ---
+        const targetQuestions = 100;
+
+        function updateQuestions(amount) {
+            appData.questions += amount;
+            if (appData.questions < 0) appData.questions = 0;
+            
+            document.getElementById('question-count').textContent = appData.questions;
+            
+            let percentage = (appData.questions / targetQuestions) * 100;
+            if (percentage > 100) percentage = 100;
+            document.getElementById('progress-bar').style.width = percentage + '%';
+
+            // Hedef tamamlandığında konfeti (eğer yeni bir 100'lük dilim aşıldıysa)
+            if (amount > 0 && appData.questions % targetQuestions === 0 && appData.questions !== 0) {
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+            saveData();
+        }
+
+        // --- 6. TODO LİSTESİ ---
+        const todoList = document.getElementById('todo-list');
+        const emptyState = document.getElementById('empty-state');
+        const manualInput = document.getElementById('manual-todo-input');
+
+        function renderTodo(text, completed = false) {
+            if(emptyState) emptyState.style.display = 'none';
+
+            const div = document.createElement('div');
+            div.className = `flex items-center gap-3 p-3 mb-2 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 rounded-xl group transition border border-transparent hover:border-gray-100 dark:hover:border-slate-600 animate-[fadeIn_0.3s_ease-out]`;
+            const id = 'todo-' + Date.now() + Math.random();
+
+            div.innerHTML = `
+                <input type="checkbox" id="${id}" ${completed ? 'checked' : ''} class="w-5 h-5 rounded-md border-gray-300 dark:border-slate-600 text-brand-600 focus:ring-brand-500 cursor-pointer transition">
+                <label for="${id}" class="text-sm text-gray-700 dark:text-gray-200 flex-1 cursor-pointer select-none ${completed ? 'line-through text-gray-400 dark:text-gray-500' : ''}">${text}</label>
+                <button onclick="removeTodo(this)" class="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-trash text-xs"></i></button>
+            `;
+
+            // Checkbox event
+            const checkbox = div.querySelector('input');
+            checkbox.addEventListener('change', function() {
+                const label = this.nextElementSibling;
+                if(this.checked) {
+                    label.classList.add('line-through', 'text-gray-400', 'dark:text-gray-500');
+                } else {
+                    label.classList.remove('line-through', 'text-gray-400', 'dark:text-gray-500');
+                }
+                saveData();
+            });
+
+            todoList.appendChild(div);
+            todoList.scrollTop = todoList.scrollHeight;
+        }
+
+        function addFromInput() {
+            if (manualInput.value.trim() !== '') {
+                renderTodo(manualInput.value.trim());
+                manualInput.value = '';
+                saveData();
+            }
+        }
+
+        manualInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addFromInput();
+        });
+
+        function removeTodo(btn) {
+            btn.parentElement.remove();
+            checkEmptyState();
+            saveData();
+        }
+
+        function clearCompleted() {
+            const checkboxes = todoList.querySelectorAll('input[type="checkbox"]:checked');
+            checkboxes.forEach(cb => cb.parentElement.remove());
+            checkEmptyState();
+            saveData();
+        }
+
+        function checkEmptyState() {
+            const items = todoList.querySelectorAll('div:not(#empty-state)');
+            if(items.length === 0) emptyState.style.display = 'flex';
+        }
+
+        // --- 7. ZEN MODU ---
+        const zenOverlay = document.getElementById('zen-overlay');
+        const mainContent = document.getElementById('dashboard-content');
+        
+        function toggleZenMode() {
+            const isZen = zenOverlay.classList.contains('hidden');
+            
+            if(isZen) {
+                // Aktif et
+                zenOverlay.classList.remove('hidden');
+                setTimeout(() => {
+                    zenOverlay.classList.remove('opacity-0');
+                    zenOverlay.classList.add('pointer-events-auto');
+                }, 10);
+                document.body.style.overflow = 'hidden';
+            } else {
+                // Kapat
+                zenOverlay.classList.add('opacity-0');
+                zenOverlay.classList.remove('pointer-events-auto');
+                setTimeout(() => {
+                    zenOverlay.classList.add('hidden');
+                }, 500);
+                document.body.style.overflow = '';
+            }
+        }
+
+        // --- 8. AI SİMÜLASYONU (Gelişmiş) ---
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const chatMessages = document.getElementById('chat-messages');
+
+        const aiResponses = {
+            'merhaba': "Selam şampiyon! 🚀 Bugün hangi derslerin içinden geçiyoruz?",
+            'müzik': "Müzik odaklanmana yardımcı olur. Play tuşuna bastım farz et! (Yukarıdaki oynatıcıdan açabilirsin 🎧)",
+            'motivasyon': "Unutma: 'Dağ ne kadar yüce olsa da, yol üstünden aşar.' Sen yaparsın! 💪",
+            'matematik': {
+                msg: "Matematik candır. Bugün için yoğun bir türev/integral kampı ayarlıyorum.",
+                tasks: ["Türev Alma Kuralları (20dk)", "Limit Testi Çöz (40 Soru)", "Çıkmış Sorular Analizi"]
+            },
+            'fizik': {
+                msg: "Fizik yasalarını bükmeye hazır mısın? İşte plan:",
+                tasks: ["Dinamik Konu Özeti", "Atışlar Soru Çözümü", "Optik Formül Tekrarı"]
+            },
+            'edebiyat': {
+                msg: "Şiir gibi bir çalışma programı geliyor...",
+                tasks: ["Divan Edebiyatı Sanatçıları", "Cumhuriyet Dönemi Roman Özeti", "50 Paragraf Sorusu"]
+            },
+            'default': "Bunu not aldım. Senin için bir 'Odaklanma Bloğu' ekliyorum listeye. Hadi başlayalım! ⚡",
+            'tasks_default': ["Odaklanma Seansı (40dk)", "Hızlı Tekrar"]
+        };
+
+        function addMessage(text, isUser = false) {
+            const div = document.createElement('div');
+            div.className = `flex gap-3 chat-bubble ${isUser ? 'flex-row-reverse' : ''}`;
+            
+            const avatar = isUser 
+                ? `<div class="w-8 h-8 rounded-full bg-gray-800 dark:bg-slate-600 flex-shrink-0 flex items-center justify-center text-white text-xs"><i class="fa-solid fa-user"></i></div>`
+                : `<div class="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 flex-shrink-0 flex items-center justify-center text-brand-600 dark:text-brand-400 text-xs">AI</div>`;
+            
+            const bubbleStyle = isUser 
+                ? `bg-brand-600 text-white rounded-tr-none shadow-brand-500/20` 
+                : `bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-tl-none`;
+
+            div.innerHTML = `
+                ${avatar}
+                <div class="${bubbleStyle} p-3 rounded-2xl text-sm max-w-[85%] shadow-sm">
+                    ${text}
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = chatInput.value.trim().toLowerCase();
+            if (!text) return;
+
+            addMessage(chatInput.value, true);
+            chatInput.value = '';
+
+            // AI Typing Indicator
+            const typingDiv = document.createElement('div');
+            typingDiv.id = 'typing-indicator';
+            typingDiv.className = 'flex gap-3 chat-bubble ml-1';
+            typingDiv.innerHTML = `<div class="text-xs text-gray-400 italic">Yazıyor...</div>`;
+            chatMessages.appendChild(typingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            setTimeout(() => {
+                typingDiv.remove();
+                let responseFound = false;
+                
+                for (const key in aiResponses) {
+                    if (text.includes(key)) {
+                        const response = aiResponses[key];
+                        if (typeof response === 'object') {
+                            addMessage(response.msg);
+                            response.tasks.forEach(task => {
+                                renderTodo(task);
+                            });
+                            saveData(); // Kaydet
+                        } else {
+                            addMessage(response);
+                        }
+                        responseFound = true;
+                        break;
+                    }
+                }
+
+                if (!responseFound) {
+                    addMessage(aiResponses['default']);
+                    aiResponses['tasks_default'].forEach(task => renderTodo(task));
+                    saveData();
+                }
+
+            }, 1000);
+        });
+
+        // INIT
+        window.addEventListener('load', loadData);
+
+    </script>
+</body>
+</html>
